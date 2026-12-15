@@ -1,0 +1,11 @@
+# Copy this file to local.properties (it is git-ignored) and fill in your values.
+# Android Studio adds the sdk.dir line automatically; keep it.
+sdk.dir=/path/to/Android/sdk
+
+# Required. Google Cloud Console -> enable "YouTube Data API v3" -> Credentials -> API key (Public data)
+YOUTUBE_API_KEY=
+
+# Optional, only for "Log in with Spotify" mode.
+# developer.spotify.com/dashboard -> your app. Redirect URI must be exactly:
+#   com.mustafamclngn.rhapsode://callback
+SPOTIFY_CLIENT_ID=

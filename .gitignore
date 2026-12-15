@@ -1,0 +1,24 @@
+# Secrets (API keys) - never commit
+/local.properties
+*.keystore
+*.jks
+
+# Gradle / Kotlin build output
+.gradle/
+.kotlin/
+build/
+/captures
+.externalNativeBuild
+.cxx
+
+# Android Studio
+*.iml
+/.idea/
+.DS_Store
+
+# Built apps (contain the API key)
+*.apk
+*.aab
+
+# JVM memory dumps
+*.hprof
