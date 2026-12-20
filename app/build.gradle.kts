@@ -23,8 +23,8 @@ android {
         applicationId = "com.mustafamclngn.rhapsode"
         minSdk = 26 // java.time.Duration for ISO-8601 parsing
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.3.0"
 
         buildConfigField("String", "SPOTIFY_CLIENT_ID", secret("SPOTIFY_CLIENT_ID"))
         buildConfigField("String", "SPOTIFY_REDIRECT_URI", "\"com.mustafamclngn.rhapsode://callback\"")
