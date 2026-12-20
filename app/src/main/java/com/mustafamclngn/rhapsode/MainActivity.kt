@@ -16,6 +16,7 @@ import androidx.navigation.navArgument
 import com.mustafamclngn.rhapsode.ui.login.LoginScreen
 import com.mustafamclngn.rhapsode.ui.paste.PasteLinkScreen
 import com.mustafamclngn.rhapsode.ui.playlists.PlaylistsScreen
+import com.mustafamclngn.rhapsode.ui.theme.RhapsodeTheme
 import com.mustafamclngn.rhapsode.ui.tracks.TrackMatchScreen
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -25,7 +26,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            MaterialTheme { Surface { AppNav() } }
+            RhapsodeTheme { Surface(color = MaterialTheme.colorScheme.background) { AppNav() } }
         }
     }
 }
