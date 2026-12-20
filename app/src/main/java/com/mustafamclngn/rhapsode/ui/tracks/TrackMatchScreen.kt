@@ -3,48 +3,52 @@ package com.mustafamclngn.rhapsode.ui.tracks
 import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -53,10 +57,13 @@ import androidx.lifecycle.viewModelScope
 import com.mustafamclngn.rhapsode.data.spotify.PublicPlaylistReader
 import com.mustafamclngn.rhapsode.data.youtube.AudioDownloader
 import com.mustafamclngn.rhapsode.data.youtube.DownloadState
+import com.mustafamclngn.rhapsode.domain.model.Confidence
 import com.mustafamclngn.rhapsode.domain.model.MatchStatus
 import com.mustafamclngn.rhapsode.domain.model.Track
 import com.mustafamclngn.rhapsode.domain.repository.SpotifyRepository
 import com.mustafamclngn.rhapsode.domain.usecase.MatchTracksUseCase
+import com.mustafamclngn.rhapsode.ui.theme.RhapsodeColors
+import com.mustafamclngn.rhapsode.ui.theme.RhapsodeLogo
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -128,41 +135,69 @@ class TrackMatchViewModel @Inject constructor(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+// ---------------------------------------------------------------------------
+// UI (Rhapsode dark theme)
+// ---------------------------------------------------------------------------
+
+private val TileColors = listOf(RhapsodeColors.Gold, RhapsodeColors.Coral, RhapsodeColors.Blue, RhapsodeColors.Mint)
+
 @Composable
 fun TrackMatchScreen(onBack: () -> Unit, vm: TrackMatchViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(state.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
-            )
-        },
-    ) { pad ->
-        Column(Modifier.fillMaxSize().padding(pad)) {
-            if (state.rows.isNotEmpty()) {
-                LinearProgressIndicator(
-                    progress = { state.done / state.rows.size.toFloat() },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Text("${state.done} / ${state.rows.size} resolved", Modifier.padding(16.dp, 8.dp),
-                    style = MaterialTheme.typography.labelMedium)
+    val matched = state.rows.count { it.status is MatchStatus.Matched }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(RhapsodeColors.Background)
+            .safeDrawingPadding(),
+    ) {
+        // Top bar
+        Row(Modifier.padding(start = 8.dp, top = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = RhapsodeColors.Text)
             }
-            Box(Modifier.fillMaxSize()) {
-                when {
-                    state.loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                    state.error != null -> Text(state.error!!, Modifier.align(Alignment.Center))
-                    else -> LazyColumn {
-                        items(state.rows, key = { it.track.spotifyId }) { row ->
-                            val dlState = state.downloadStates[row.track.spotifyId] ?: DownloadState.Idle
-                            TrackRowItem(
-                                row = row,
-                                downloadState = dlState,
-                                onDownload = { url -> vm.downloadTrack(row.track, url) },
-                            )
-                            HorizontalDivider()
-                        }
+            Text("Playlist", color = RhapsodeColors.TextDim, style = MaterialTheme.typography.bodyMedium)
+        }
+
+        Box(Modifier.fillMaxSize()) {
+            when {
+                state.loading -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = RhapsodeColors.Gold)
+                state.error != null -> Text(
+                    state.error!!,
+                    color = RhapsodeColors.TextDim,
+                    modifier = Modifier.align(Alignment.Center).padding(24.dp),
+                )
+                else -> LazyColumn(
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    item(key = "header") {
+                        PlaylistHeader(
+                            title = state.title,
+                            total = state.rows.size,
+                            matched = matched,
+                            progress = if (state.rows.isEmpty()) 0f else state.done / state.rows.size.toFloat(),
+                        )
+                    }
+                    item(key = "label") {
+                        Text(
+                            "TRACKS",
+                            color = RhapsodeColors.TextDim,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.8.sp,
+                            modifier = Modifier.padding(start = 8.dp, top = 12.dp, bottom = 0.dp),
+                        )
+                    }
+                    itemsIndexed(state.rows, key = { _, row -> row.track.spotifyId }) { index, row ->
+                        val dlState = state.downloadStates[row.track.spotifyId] ?: DownloadState.Idle
+                        TrackRowItem(
+                            row = row,
+                            tileColor = TileColors[index % TileColors.size],
+                            downloadState = dlState,
+                            onDownload = { url -> vm.downloadTrack(row.track, url) },
+                        )
                     }
                 }
             }
@@ -171,80 +206,181 @@ fun TrackMatchScreen(onBack: () -> Unit, vm: TrackMatchViewModel = hiltViewModel
 }
 
 @Composable
+private fun PlaylistHeader(title: String, total: Int, matched: Int, progress: Float) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp, vertical = 4.dp)
+            .background(RhapsodeColors.Surface, RoundedCornerShape(20.dp))
+            .border(1.dp, RhapsodeColors.Border, RoundedCornerShape(20.dp))
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Box(
+            Modifier.size(88.dp).background(RhapsodeColors.GoldSoft, RoundedCornerShape(14.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            RhapsodeLogo(size = 44.dp)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                title.ifBlank { "Playlist" },
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.ExtraBold,
+                color = RhapsodeColors.Text,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text("$total tracks · $matched matched", color = RhapsodeColors.TextDim, style = MaterialTheme.typography.bodySmall)
+            LinearProgressIndicator(
+                progress = { progress },
+                color = RhapsodeColors.Gold,
+                trackColor = RhapsodeColors.Border,
+                strokeCap = StrokeCap.Round,
+                gapSize = 0.dp,
+                drawStopIndicator = {},
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(8.dp).clip(RoundedCornerShape(4.dp)),
+            )
+        }
+    }
+}
+
+@Composable
 private fun TrackRowItem(
     row: TrackRow,
+    tileColor: Color,
     downloadState: DownloadState,
     onDownload: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
-    var showWhy by remember { mutableStateOf(false) }
     val t = row.track
+    val status = row.status
+    val isMatched = status is MatchStatus.Matched
 
-    Column(Modifier.fillMaxWidth().padding(16.dp, 12.dp)) {
-        Text(t.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(
-            "${t.allArtists.joinToString(", ")} · ${formatMs(t.durationMs)}",
-            style = MaterialTheme.typography.bodySmall,
-        )
-        when (val s = row.status) {
-            MatchStatus.Pending -> Text("Queued", style = MaterialTheme.typography.labelSmall)
-            MatchStatus.Searching -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
-            MatchStatus.NotFound -> Text("No official audio found", color = MaterialTheme.colorScheme.error)
-            MatchStatus.QuotaExhausted -> Text("Daily YouTube quota used up. Will retry tomorrow")
-            is MatchStatus.Failed -> Text("Error: ${s.message}", color = MaterialTheme.colorScheme.error)
-            is MatchStatus.Matched -> {
-                val c = s.match.candidate
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AssistChip(
-                        onClick = { showWhy = !showWhy },
-                        label = { Text("${s.match.confidence} · ${s.match.score}${if (s.fromCache) " · cached" else ""}") },
-                    )
-                    Text(c.url, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.bodySmall)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(RhapsodeColors.SurfaceRow, RoundedCornerShape(16.dp))
+            .padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Tile: coloured once matched, muted while waiting
+            Box(
+                Modifier.size(48.dp).background(if (isMatched) tileColor else RhapsodeColors.Muted, RoundedCornerShape(10.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Filled.MusicNote, contentDescription = null, tint = RhapsodeColors.Background, modifier = Modifier.size(22.dp))
+            }
+
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    t.title,
+                    color = RhapsodeColors.Text,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontSize = 15.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    "${t.allArtists.joinToString(", ")} · ${formatMs(t.durationMs)}",
+                    color = RhapsodeColors.TextDim,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                StatusLine(status)
+            }
+
+            if (status is MatchStatus.Matched) {
+                val c = status.match.candidate
+                Row {
                     IconButton(onClick = {
                         scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("YouTube URL", c.url))) }
-                    }) { Icon(Icons.Filled.ContentCopy, "Copy link") }
+                    }) { Icon(Icons.Filled.ContentCopy, "Copy link", tint = RhapsodeColors.TextDim, modifier = Modifier.size(19.dp)) }
                     IconButton(onClick = {
                         // https link: Android hands it to the YouTube app if installed, else the browser
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(c.url)))
-                    }) { Icon(Icons.Filled.OpenInNew, "Open in YouTube") }
+                    }) { Icon(Icons.Filled.OpenInNew, "Open in YouTube", tint = RhapsodeColors.Coral, modifier = Modifier.size(19.dp)) }
                     IconButton(
                         onClick = { onDownload(c.url) },
                         enabled = downloadState !is DownloadState.Downloading,
                     ) {
                         when (downloadState) {
-                            is DownloadState.Idle -> Icon(Icons.Filled.Download, "Download MP3")
+                            is DownloadState.Idle -> Icon(
+                                Icons.Filled.Download,
+                                "Download MP3",
+                                tint = RhapsodeColors.Gold,
+                                modifier = Modifier.size(19.dp),
+                            )
                             is DownloadState.Downloading -> CircularProgressIndicator(
                                 progress = { downloadState.progress / 100f },
                                 modifier = Modifier.size(20.dp),
                                 strokeWidth = 2.dp,
+                                color = RhapsodeColors.Gold,
+                                trackColor = RhapsodeColors.Border,
                             )
                             is DownloadState.Completed -> Icon(
                                 Icons.Filled.CheckCircle,
                                 "Downloaded",
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = RhapsodeColors.Mint,
+                                modifier = Modifier.size(19.dp),
                             )
                             is DownloadState.Error -> Icon(
                                 Icons.Filled.Refresh,
                                 "Retry download",
-                                tint = MaterialTheme.colorScheme.error,
+                                tint = RhapsodeColors.LowFg,
+                                modifier = Modifier.size(19.dp),
                             )
                         }
                     }
                 }
-                Text("${c.channelTitle} · ${formatMs(c.durationMs)}", style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.clickable { showWhy = !showWhy })
-                if (downloadState is DownloadState.Error) {
-                    Text(
-                        "Download error: ${downloadState.message}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-                if (showWhy) s.match.reasons.forEach { Text(it, style = MaterialTheme.typography.labelSmall) }
             }
+        }
+
+        if (isMatched && downloadState is DownloadState.Error) {
+            Text(
+                "Download error: ${downloadState.message}",
+                color = RhapsodeColors.LowFg,
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.padding(start = 60.dp, top = 6.dp, end = 8.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun StatusLine(status: MatchStatus) {
+    when (status) {
+        MatchStatus.Pending -> Text("Queued", color = RhapsodeColors.TextFaint, fontSize = 11.sp)
+        MatchStatus.Searching -> Text("Searching YouTube…", color = RhapsodeColors.Gold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        MatchStatus.NotFound -> Text("No official audio found", color = RhapsodeColors.LowFg, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        MatchStatus.QuotaExhausted -> Text("Daily YouTube quota used up · retry tomorrow", color = RhapsodeColors.MedFg, fontSize = 11.sp)
+        is MatchStatus.Failed -> Text("Error: ${status.message}", color = RhapsodeColors.LowFg, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        is MatchStatus.Matched -> {
+            val match = status.match
+            val source = when {
+                status.fromCache -> "cached"
+                match.candidate.channelTitle.trim().endsWith("- Topic", ignoreCase = true) -> "Topic"
+                else -> "Audio"
+            }
+            val (bg, fg) = when (match.confidence) {
+                Confidence.HIGH -> RhapsodeColors.HighBg to RhapsodeColors.HighFg
+                Confidence.MEDIUM -> RhapsodeColors.MedBg to RhapsodeColors.MedFg
+                Confidence.LOW -> RhapsodeColors.LowBg to RhapsodeColors.LowFg
+            }
+            Text(
+                "${match.confidence} · $source",
+                color = fg,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .padding(top = 3.dp)
+                    .background(bg, RoundedCornerShape(10.dp))
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+            )
         }
     }
 }
