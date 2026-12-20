@@ -32,6 +32,16 @@ android {
 
         // AppAuth's RedirectUriReceiverActivity catches this scheme.
         manifestPlaceholders["appAuthRedirectScheme"] = "com.mustafamclngn.rhapsode"
+
+        ndk {
+            abiFilters += listOf("arm64-v8a", "x86_64")
+        }
+    }
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
     }
 
     buildFeatures {
@@ -80,6 +90,9 @@ dependencies {
 
     implementation(libs.appauth)
     implementation(libs.coil.compose)
+
+    implementation(libs.youtubedl.library)
+    implementation(libs.youtubedl.ffmpeg)
 
     testImplementation(libs.junit)
 }
