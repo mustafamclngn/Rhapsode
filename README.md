@@ -1,16 +1,48 @@
+<div align="center">
+
 # Rhapsode
 
-Android app that scans a Spotify playlist and finds the **official audio** version of each song on YouTube (the "Artist - Topic" / YouTube Music upload), rather than the music video, a live version, a lyric video or a re-upload.
+**Spotify playlist → official YouTube audio, matched track by track.**
 
-Built with Kotlin, Jetpack Compose, MVVM + Clean Architecture, Hilt, Retrofit, Room and Coroutines/Flow.
+![Version](https://img.shields.io/badge/version-v0.2.0-blue?style=for-the-badge)
+![Platform](https://img.shields.io/badge/platform-Android-3DDC84?style=for-the-badge&logo=android&logoColor=white)
+![Min SDK](https://img.shields.io/badge/minSdk-26-3DDC84?style=for-the-badge&logo=android&logoColor=white)
+![Target SDK](https://img.shields.io/badge/targetSdk-36-3DDC84?style=for-the-badge&logo=android&logoColor=white)
+
+![Kotlin](https://img.shields.io/badge/Kotlin-2.2-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)
+![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)
+![Hilt](https://img.shields.io/badge/DI-Hilt-FF6F00?style=for-the-badge&logo=dagger&logoColor=white)
+![Room](https://img.shields.io/badge/Cache-Room-4CAF50?style=for-the-badge&logo=sqlite&logoColor=white)
+![Retrofit](https://img.shields.io/badge/Network-Retrofit%20%2B%20OkHttp-48B983?style=for-the-badge&logo=square&logoColor=white)
+
+![Gradle](https://img.shields.io/badge/Gradle-8.14.3-02303A?style=for-the-badge&logo=gradle&logoColor=white)
+![JDK](https://img.shields.io/badge/JDK-17-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)
+![Architecture](https://img.shields.io/badge/Architecture-MVVM%20%2B%20Clean-blueviolet?style=for-the-badge)
+![Spotify](https://img.shields.io/badge/Spotify-Playlists-1DB954?style=for-the-badge&logo=spotify&logoColor=white)
+![YouTube Data API](https://img.shields.io/badge/YouTube%20Data%20API-v3-FF0000?style=for-the-badge&logo=youtube&logoColor=white)
+
+</div>
+
+---
+
+Android app that scans a Spotify playlist, finds the **official audio** version of each song on YouTube (the "Artist - Topic" / YouTube Music upload) rather than music videos, live versions, lyric videos, or re-uploads, and lets you download tracks as **MP3s directly on-device**.
+
+Built with Kotlin, Jetpack Compose, MVVM + Clean Architecture, Hilt, Retrofit, Room, Coroutines/Flow, `youtubedl-android`, and `FFmpeg`.
 
 ## Features
-- **No-login mode**: paste a public Spotify playlist link. No Spotify account, Premium or developer app needed.
+- **No-login mode**: paste a public Spotify playlist link. No Spotify account, Premium, or developer app needed.
 - **Login mode (optional)**: Spotify OAuth (Authorization Code + PKCE via AppAuth) to browse your own playlists. Requires a Spotify developer app, which needs Premium on the account that creates it.
-- Matches each track against YouTube with a rule-based scorer and shows the link with **copy** and **open in YouTube** buttons.
+- **Smart matching**: matches each track against YouTube with a rule-based scorer and shows the link with **copy**, **open in YouTube**, and **download MP3** buttons.
+- **On-device MP3 downloads (`v0.2.0`)**: extracts and converts matched YouTube audio directly to high-quality MP3 (`--audio-format mp3`, `--audio-quality 0`) via `youtubedl-android` and `FFmpeg`, saving files to **`Music/Rhapsode/`** through Android Scoped Storage (`MediaStore`). No server required.
+- **Download state feedback**: per-track circular progress indicator, completed checkmark, and error/retry state.
 - **Confidence chip** (HIGH / MEDIUM / LOW). Tap it to see why that video was chosen.
 - **Local cache** (Room). A song is only searched once, and the cache is reused across playlists by ISRC, which saves YouTube quota.
 - **Quota-aware**. When the daily YouTube quota runs out, the remaining songs are marked instead of failing.
+
+## Download / Install
+Grab the latest APK from the **[Releases](../../releases)** page (`v0.2.0`).
+
+> **First-download note:** On your very first MP3 download, `yt-dlp` automatically updates itself (`UpdateChannel.STABLE`) in the background to avoid YouTube `403 Forbidden` errors. This takes a few extra seconds once, after which subsequent downloads start immediately.
 
 ## How matching works
 For each Spotify track (title, artists, duration):
@@ -39,15 +71,17 @@ A score of 75 or more is HIGH, 50 or more is MEDIUM, anything lower is LOW. Ties
 ## Project structure
 ```
 domain/   Pure Kotlin (no Android): models, interfaces, matching engine, use cases, unit tests
-app/      Android: Compose UI, ViewModels, Spotify + YouTube data sources, Room cache, Hilt DI
+app/      Android: Compose UI, ViewModels, Spotify + YouTube data sources, Room cache, Hilt DI, MP3 downloader
 ```
 Key files:
 - `domain/.../matching/MatchScorer.kt`: scoring rules
 - `domain/.../matching/TitleNormalizer.kt`: title cleanup, version and format tags
 - `app/.../data/spotify/PublicPlaylistReader.kt`: no-login playlist reader
 - `app/.../data/youtube/YouTubeDataApiSource.kt`: YouTube Data API v3
+- `app/.../data/youtube/AudioDownloader.kt`: on-device `yt-dlp` + `FFmpeg` MP3 extraction, self-update, and `MediaStore` saving
+- `app/.../RhapsodeApp.kt`: startup initialization for `YoutubeDL` and `FFmpeg`
 
-## Setup
+## Setup (Building from Source)
 
 ### Requirements
 - Android Studio (Rabbit or newer)
@@ -58,9 +92,9 @@ Key files:
 1. Go to [Google Cloud Console](https://console.cloud.google.com/). Your Google account needs 2-Step Verification turned on.
 2. Create a project and enable **YouTube Data API v3**.
 3. Go to **Credentials → Create credentials → API key** and choose *Public data*.
-4. Recommended: restrict the key to **YouTube Data API v3**, and optionally to the Android app (package name + SHA-1 from `./gradlew signingReport`).
+4. Recommended: restrict the key to **YouTube Data API v3**, and to the Android app (package name `com.mustafamclngn.rhapsode` + SHA-1 from `./gradlew signingReport`).
 
-### 2. local.properties
+### 2. `local.properties`
 Copy `local.properties.example` to `local.properties` and fill in:
 ```
 YOUTUBE_API_KEY=your_key
@@ -71,6 +105,8 @@ SPOTIFY_CLIENT_ID=          # optional, only for login mode
 ### 3. Run
 Sync Gradle, start an emulator (or connect a phone with USB debugging), then press **Run**.
 In the app: Spotify → playlist → ⋯ → Share → Copy link → paste → **Scan playlist**.
+
+> **ABI note:** `app/build.gradle.kts` currently includes `arm64-v8a` and `x86_64` in `abiFilters` so it runs on both real devices and Windows emulators. If you only need to build for a physical Android phone, you can drop `x86_64` to cut APK size.
 
 ### Login mode (optional)
 Create an app at [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard):
@@ -88,6 +124,7 @@ Or in Android Studio: Gradle panel → domain → Tasks → other → test.
 - **YouTube quota**: about 100 searches per day on the free tier (resets at midnight Pacific time). The cache makes repeat scans free.
 - **No-login mode** works for **public** playlists only, lists roughly the first 100 tracks, and reads Spotify's public embed page (unofficial, so it can break if Spotify changes that page).
 - **Spotify login mode** is limited by Spotify's Personal tier: Premium is required for the developer account, and only a small number of authorized users are allowed.
+- **APK size**: bundling `youtubedl-android` and `FFmpeg` (Python runtime + native binaries) adds ~50–100 MB+ to the APK.
 
 ## Troubleshooting
 | Problem | Fix |
@@ -97,13 +134,17 @@ Or in Android Studio: Gradle panel → domain → Tasks → other → test.
 | Emulator won't start / needs hypervisor | Enable Windows Hypervisor Platform (or VT-x/SVM in BIOS) and reboot |
 | Every song errors with 403 | Wrong API key, API not enabled, or app restriction SHA-1 mismatch |
 | "Daily YouTube quota used up" | Wait for the reset; cached songs still show |
+| `Download error: instance not initialized` | Ensure `RhapsodeApp.kt` initializes `YoutubeDL` and `FFmpeg` in `onCreate()` |
+| `HTTP Error 403: Forbidden` on download | Retry once so `yt-dlp` finishes its `STABLE` self-update; if it persists, add `--extractor-args "youtube:player_client=android,web"` to `YoutubeDLRequest` |
 
 ## Roadmap
+- [x] On-device MP3 audio download (`AudioDownloader` via `youtubedl-android` + `FFmpeg`)
+- [ ] Batch "Download All" button for matched playlists
+- [ ] Embed ID3 metadata & album art (`--embed-metadata`, `--embed-thumbnail`)
 - [ ] Manual override: pick a different video from the top candidates
 - [ ] Export results (CSV / YouTube playlist)
 - [ ] Retry quota-exhausted songs automatically with WorkManager
 - [ ] Encrypt stored Spotify tokens (Tink + Keystore)
-- [ ] Audio download module (`:feature:download`, via the `AudioDownloader` interface in `domain`). Personal builds only, since downloading from YouTube goes against its Terms of Service.
 
 ## Disclaimer
-Personal, non-commercial project. Not affiliated with Spotify or YouTube. Song metadata belongs to Spotify; videos belong to their uploaders.
+Personal, educational, non-commercial project. Not affiliated with Spotify or YouTube. Song metadata belongs to Spotify; videos belong to their uploaders. Downloading from YouTube may violate its Terms of Service—users are solely responsible for complying with applicable terms and local copyright laws.
