@@ -4,7 +4,7 @@
 
 **Spotify playlist → official YouTube audio, matched track by track.**
 
-![Version](https://img.shields.io/badge/version-v0.2.0-blue?style=for-the-badge)
+![Version](https://img.shields.io/badge/version-v0.3.0-blue?style=for-the-badge)
 ![Platform](https://img.shields.io/badge/platform-Android-3DDC84?style=for-the-badge&logo=android&logoColor=white)
 ![Min SDK](https://img.shields.io/badge/minSdk-26-3DDC84?style=for-the-badge&logo=android&logoColor=white)
 ![Target SDK](https://img.shields.io/badge/targetSdk-36-3DDC84?style=for-the-badge&logo=android&logoColor=white)
