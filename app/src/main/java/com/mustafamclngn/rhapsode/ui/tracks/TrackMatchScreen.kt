@@ -11,12 +11,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -47,6 +51,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.mustafamclngn.rhapsode.data.spotify.PublicPlaylistReader
+import com.mustafamclngn.rhapsode.data.youtube.AudioDownloader
+import com.mustafamclngn.rhapsode.data.youtube.DownloadState
 import com.mustafamclngn.rhapsode.domain.model.MatchStatus
 import com.mustafamclngn.rhapsode.domain.model.Track
 import com.mustafamclngn.rhapsode.domain.repository.SpotifyRepository
@@ -64,6 +70,7 @@ data class TrackMatchUiState(
     val title: String = "",
     val loading: Boolean = true,
     val rows: List<TrackRow> = emptyList(),
+    val downloadStates: Map<String, DownloadState> = emptyMap(),
     val error: String? = null,
 ) {
     val done get() = rows.count { it.status !is MatchStatus.Pending && it.status !is MatchStatus.Searching }
@@ -75,6 +82,7 @@ class TrackMatchViewModel @Inject constructor(
     private val spotify: SpotifyRepository,
     private val publicReader: PublicPlaylistReader,
     private val matchTracks: MatchTracksUseCase,
+    private val audioDownloader: AudioDownloader,
 ) : ViewModel() {
     /** Either "id" (logged-in API route) or "link" (public, no-login route) is set. */
     private val playlistId: String? = savedState["id"]
@@ -97,6 +105,25 @@ class TrackMatchViewModel @Inject constructor(
         _state.update { it.copy(loading = false, rows = tracks.map { t -> TrackRow(t) }) }
         matchTracks(tracks).collect { (id, status) ->
             _state.update { s -> s.copy(rows = s.rows.map { if (it.track.spotifyId == id) it.copy(status = status) else it }) }
+        }
+    }
+
+    fun downloadTrack(track: Track, youtubeUrl: String) = viewModelScope.launch {
+        val id = track.spotifyId
+        val fileTitle = "${track.allArtists.firstOrNull().orEmpty()} - ${track.title}".trim(' ', '-')
+        _state.update { s -> s.copy(downloadStates = s.downloadStates + (id to DownloadState.Downloading(0))) }
+
+        val result = audioDownloader.downloadMp3(youtubeUrl, fileTitle) { pct ->
+            _state.update { s -> s.copy(downloadStates = s.downloadStates + (id to DownloadState.Downloading(pct))) }
+        }
+
+        _state.update { s ->
+            val next = if (result.isSuccess) {
+                DownloadState.Completed
+            } else {
+                DownloadState.Error(result.exceptionOrNull()?.message ?: "Download failed")
+            }
+            s.copy(downloadStates = s.downloadStates + (id to next))
         }
     }
 }
@@ -127,7 +154,15 @@ fun TrackMatchScreen(onBack: () -> Unit, vm: TrackMatchViewModel = hiltViewModel
                     state.loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                     state.error != null -> Text(state.error!!, Modifier.align(Alignment.Center))
                     else -> LazyColumn {
-                        items(state.rows, key = { it.track.spotifyId }) { TrackRowItem(it); HorizontalDivider() }
+                        items(state.rows, key = { it.track.spotifyId }) { row ->
+                            val dlState = state.downloadStates[row.track.spotifyId] ?: DownloadState.Idle
+                            TrackRowItem(
+                                row = row,
+                                downloadState = dlState,
+                                onDownload = { url -> vm.downloadTrack(row.track, url) },
+                            )
+                            HorizontalDivider()
+                        }
                     }
                 }
             }
@@ -136,7 +171,11 @@ fun TrackMatchScreen(onBack: () -> Unit, vm: TrackMatchViewModel = hiltViewModel
 }
 
 @Composable
-private fun TrackRowItem(row: TrackRow) {
+private fun TrackRowItem(
+    row: TrackRow,
+    downloadState: DownloadState,
+    onDownload: (String) -> Unit,
+) {
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
@@ -171,9 +210,39 @@ private fun TrackRowItem(row: TrackRow) {
                         // https link: Android hands it to the YouTube app if installed, else the browser
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(c.url)))
                     }) { Icon(Icons.Filled.OpenInNew, "Open in YouTube") }
+                    IconButton(
+                        onClick = { onDownload(c.url) },
+                        enabled = downloadState !is DownloadState.Downloading,
+                    ) {
+                        when (downloadState) {
+                            is DownloadState.Idle -> Icon(Icons.Filled.Download, "Download MP3")
+                            is DownloadState.Downloading -> CircularProgressIndicator(
+                                progress = { downloadState.progress / 100f },
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp,
+                            )
+                            is DownloadState.Completed -> Icon(
+                                Icons.Filled.CheckCircle,
+                                "Downloaded",
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                            is DownloadState.Error -> Icon(
+                                Icons.Filled.Refresh,
+                                "Retry download",
+                                tint = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
                 }
                 Text("${c.channelTitle} · ${formatMs(c.durationMs)}", style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.clickable { showWhy = !showWhy })
+                if (downloadState is DownloadState.Error) {
+                    Text(
+                        "Download error: ${downloadState.message}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
                 if (showWhy) s.match.reasons.forEach { Text(it, style = MaterialTheme.typography.labelSmall) }
             }
         }
