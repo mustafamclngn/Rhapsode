@@ -34,7 +34,7 @@ android {
         manifestPlaceholders["appAuthRedirectScheme"] = "com.mustafamclngn.rhapsode"
 
         ndk {
-            abiFilters += listOf("arm64-v8a")
+            abiFilters += listOf("x86_64", "arm64-v8a")
         }
     }
 
