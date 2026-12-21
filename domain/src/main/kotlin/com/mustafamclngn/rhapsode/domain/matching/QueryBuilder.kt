@@ -18,8 +18,9 @@ class QueryBuilder {
         val versionWords = TitleNormalizer.versionTags(track.title)
             .joinToString(" ") { it.name.lowercase().replace('_', ' ') }
         val featured = track.featuredArtists.firstOrNull().orEmpty()
+        val album = track.album.orEmpty()
 
-        val primary = listOf(track.primaryArtist, core, versionWords, featured)
+        val primary = listOf(track.primaryArtist, core, versionWords, featured, album)
             .filter { it.isNotBlank() }
             .joinToString(" ")
 
