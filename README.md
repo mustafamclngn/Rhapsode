@@ -5,7 +5,7 @@
 
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.2.0-7F52FF?logo=kotlin&logoColor=white) ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white) ![Android](https://img.shields.io/badge/Android-minSdk%2026-3DDC84?logo=android&logoColor=white) ![Hilt](https://img.shields.io/badge/Hilt-2.56.2-FF6F00?logo=android&logoColor=white) ![Retrofit](https://img.shields.io/badge/Retrofit-2.11.0-48B983?logo=square&logoColor=white) ![Room](https://img.shields.io/badge/Room-2.7.2-4479A1?logo=sqlite&logoColor=white) ![YouTube Data API](https://img.shields.io/badge/YouTube%20Data%20API-v3-FF0000?logo=youtube&logoColor=white) ![Spotify](https://img.shields.io/badge/Spotify-Web%20API-1DB954?logo=spotify&logoColor=white) ![Gradle](https://img.shields.io/badge/Gradle-8.14.3-02303A?logo=gradle&logoColor=white)
 
-**An Android app that scans a Spotify playlist and finds the official audio version of each song on YouTube.**
+**Scan a Spotify playlist and finds the official audio version of each song on YouTube.**
 
 </div>
 
