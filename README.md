@@ -1,25 +1,11 @@
 <div align="center">
 
 # Rhapsode
+### Spotify Playlist to Official YouTube Audio Matcher
 
-**Spotify playlist → official YouTube audio, matched track by track.**
+![Kotlin](https://img.shields.io/badge/Kotlin-2.2.0-7F52FF?logo=kotlin&logoColor=white) ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white) ![Android](https://img.shields.io/badge/Android-minSdk%2026-3DDC84?logo=android&logoColor=white) ![Hilt](https://img.shields.io/badge/Hilt-2.56.2-FF6F00?logo=android&logoColor=white) ![Retrofit](https://img.shields.io/badge/Retrofit-2.11.0-48B983?logo=square&logoColor=white) ![Room](https://img.shields.io/badge/Room-2.7.2-4479A1?logo=sqlite&logoColor=white) ![YouTube Data API](https://img.shields.io/badge/YouTube%20Data%20API-v3-FF0000?logo=youtube&logoColor=white) ![Spotify](https://img.shields.io/badge/Spotify-Web%20API-1DB954?logo=spotify&logoColor=white) ![Gradle](https://img.shields.io/badge/Gradle-8.14.3-02303A?logo=gradle&logoColor=white)
 
-![Version](https://img.shields.io/badge/version-v0.3.0-blue?style=for-the-badge)
-![Platform](https://img.shields.io/badge/platform-Android-3DDC84?style=for-the-badge&logo=android&logoColor=white)
-![Min SDK](https://img.shields.io/badge/minSdk-26-3DDC84?style=for-the-badge&logo=android&logoColor=white)
-![Target SDK](https://img.shields.io/badge/targetSdk-36-3DDC84?style=for-the-badge&logo=android&logoColor=white)
-
-![Kotlin](https://img.shields.io/badge/Kotlin-2.2-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)
-![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)
-![Hilt](https://img.shields.io/badge/DI-Hilt-FF6F00?style=for-the-badge&logo=dagger&logoColor=white)
-![Room](https://img.shields.io/badge/Cache-Room-4CAF50?style=for-the-badge&logo=sqlite&logoColor=white)
-![Retrofit](https://img.shields.io/badge/Network-Retrofit%20%2B%20OkHttp-48B983?style=for-the-badge&logo=square&logoColor=white)
-
-![Gradle](https://img.shields.io/badge/Gradle-8.14.3-02303A?style=for-the-badge&logo=gradle&logoColor=white)
-![JDK](https://img.shields.io/badge/JDK-17-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)
-![Architecture](https://img.shields.io/badge/Architecture-MVVM%20%2B%20Clean-blueviolet?style=for-the-badge)
-![Spotify](https://img.shields.io/badge/Spotify-Playlists-1DB954?style=for-the-badge&logo=spotify&logoColor=white)
-![YouTube Data API](https://img.shields.io/badge/YouTube%20Data%20API-v3-FF0000?style=for-the-badge&logo=youtube&logoColor=white)
+**An Android app that scans a Spotify playlist and finds the official audio version of each song on YouTube.**
 
 </div>
 
