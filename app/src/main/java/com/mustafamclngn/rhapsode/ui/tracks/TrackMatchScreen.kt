@@ -117,12 +117,18 @@ class TrackMatchViewModel @Inject constructor(
 
     fun downloadTrack(track: Track, youtubeUrl: String) = viewModelScope.launch {
         val id = track.spotifyId
-        val fileTitle = "${track.allArtists.firstOrNull().orEmpty()} - ${track.title}".trim(' ', '-')
+        val artist = track.allArtists.joinToString(", ")
         _state.update { s -> s.copy(downloadStates = s.downloadStates + (id to DownloadState.Downloading(0))) }
 
-        val result = audioDownloader.downloadMp3(youtubeUrl, fileTitle) { pct ->
-            _state.update { s -> s.copy(downloadStates = s.downloadStates + (id to DownloadState.Downloading(pct))) }
-        }
+        val result = audioDownloader.downloadMp3(
+            youtubeUrl = youtubeUrl,
+            trackTitle = track.title,
+            artistName = artist,
+            albumName = "", // Replace with track.album.orEmpty() if your Track model has an album field
+            onProgress = { pct ->
+                _state.update { s -> s.copy(downloadStates = s.downloadStates + (id to DownloadState.Downloading(pct))) }
+            },
+        )
 
         _state.update { s ->
             val next = if (result.isSuccess) {
