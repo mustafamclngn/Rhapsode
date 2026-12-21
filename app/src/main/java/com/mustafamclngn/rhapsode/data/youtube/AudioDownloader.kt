@@ -36,7 +36,7 @@ class AudioDownloader @Inject constructor(
             runCatching {
                 YoutubeDL.getInstance().updateYoutubeDL(
                     context,
-                    YoutubeDL.UpdateChannel.STABLE
+                    YoutubeDL.UpdateChannel.NIGHTLY
                 )
             }
             initialized = true
@@ -46,9 +46,12 @@ class AudioDownloader @Inject constructor(
     suspend fun downloadMp3(
         youtubeUrl: String,
         trackTitle: String,
+        artistName: String = "",
+        albumName: String = "",
         onProgress: (Int) -> Unit
     ): Result<String> = withContext(Dispatchers.IO) {
-        val safeName = trackTitle.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim()
+        val rawFileName = if (artistName.isNotBlank()) "$artistName - $trackTitle" else trackTitle
+        val safeName = rawFileName.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim()
         val tempDir = File(context.cacheDir, "rhapsode_dl").apply { mkdirs() }
         val outputTemplate = File(tempDir, "$safeName.%(ext)s").absolutePath
 
@@ -59,6 +62,18 @@ class AudioDownloader @Inject constructor(
                 addOption("-x")
                 addOption("--audio-format", "mp3")
                 addOption("--audio-quality", "0")
+                addOption("--embed-metadata")
+                addOption("--embed-thumbnail")
+
+                // Override YouTube tags with clean Spotify metadata
+                addOption("--parse-metadata", "$trackTitle:%(meta_title)s")
+                if (artistName.isNotBlank()) {
+                    addOption("--parse-metadata", "$artistName:%(meta_artist)s")
+                }
+                if (albumName.isNotBlank()) {
+                    addOption("--parse-metadata", "$albumName:%(meta_album)s")
+                }
+
                 addOption("--no-playlist")
                 addOption("-o", outputTemplate)
             }
@@ -74,7 +89,13 @@ class AudioDownloader @Inject constructor(
                 return@withContext Result.failure(IllegalStateException("MP3 output file not found"))
             }
 
-            val savedPath = saveToMusicFolder(mp3File, "$safeName.mp3")
+            val savedPath = saveToMusicFolder(
+                sourceFile = mp3File,
+                displayName = "$safeName.mp3",
+                trackTitle = trackTitle,
+                artistName = artistName,
+                albumName = albumName
+            )
             mp3File.delete()
             Result.success(savedPath)
         } catch (e: Exception) {
@@ -82,12 +103,25 @@ class AudioDownloader @Inject constructor(
         }
     }
 
-    private fun saveToMusicFolder(sourceFile: File, displayName: String): String {
+    private fun saveToMusicFolder(
+        sourceFile: File,
+        displayName: String,
+        trackTitle: String,
+        artistName: String,
+        albumName: String
+    ): String {
         val resolver = context.contentResolver
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
                 put(MediaStore.Audio.Media.DISPLAY_NAME, displayName)
                 put(MediaStore.Audio.Media.MIME_TYPE, "audio/mpeg")
+                put(MediaStore.Audio.Media.TITLE, trackTitle)
+                if (artistName.isNotBlank()) {
+                    put(MediaStore.Audio.Media.ARTIST, artistName)
+                }
+                if (albumName.isNotBlank()) {
+                    put(MediaStore.Audio.Media.ALBUM, albumName)
+                }
                 put(
                     MediaStore.Audio.Media.RELATIVE_PATH,
                     "${Environment.DIRECTORY_MUSIC}/Rhapsode"
