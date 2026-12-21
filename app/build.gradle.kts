@@ -23,7 +23,7 @@ android {
         applicationId = "com.mustafamclngn.rhapsode"
         minSdk = 26 // java.time.Duration for ISO-8601 parsing
         targetSdk = 36
-        versionCode = 2
+        versionCode = 2 // new version
         versionName = "0.3.0"
 
         buildConfigField("String", "SPOTIFY_CLIENT_ID", secret("SPOTIFY_CLIENT_ID"))
