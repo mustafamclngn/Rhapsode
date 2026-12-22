@@ -63,7 +63,11 @@ object NetworkModule {
 object DatabaseModule {
     @Provides @Singleton
     fun db(@ApplicationContext ctx: Context): AppDatabase =
-        Room.databaseBuilder(ctx, AppDatabase::class.java, "rhapsode.db").build()
+        Room.databaseBuilder(ctx, AppDatabase::class.java, "rhapsode.db")
+            // Only a cache of matches that can be searched again, so a schema change may clear it.
+            // Replace this with a real Migration before storing anything the user can't get back.
+            .fallbackToDestructiveMigration(dropAllTables = true)
+            .build()
 
     @Provides fun matchDao(db: AppDatabase): MatchDao = db.matchDao()
 }
