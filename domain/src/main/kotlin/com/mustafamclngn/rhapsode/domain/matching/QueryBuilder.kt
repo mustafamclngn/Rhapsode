@@ -16,7 +16,10 @@ class QueryBuilder {
     fun build(track: Track): List<String> {
         val core = TitleNormalizer.coreTitle(track.title)
         val versionWords = TitleNormalizer.versionTags(track.title)
-            .joinToString(" ") { it.name.lowercase().replace('_', ' ') }
+            .joinToString(" ") { tag ->
+                if (tag == VersionTag.RERECORDED) tag.regex.find(track.title.lowercase())?.value.orEmpty()
+                else tag.name.lowercase().replace('_', ' ')
+            }
         val featured = track.featuredArtists.firstOrNull().orEmpty()
         val album = track.album.orEmpty()
 
