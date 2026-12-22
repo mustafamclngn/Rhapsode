@@ -24,6 +24,7 @@ interface MatchCandidateSource {
 interface MatchCache {
     suspend fun get(track: Track): AudioMatch?
     suspend fun put(track: Track, match: AudioMatch)
+    suspend fun remove(track: Track)
 }
 
 // ---------------------------------------------------------------------------

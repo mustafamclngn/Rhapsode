@@ -89,6 +89,44 @@ class MatchScorerTest {
         assertEquals(Confidence.HIGH, scorer.score(t, c).confidence)
     }
 
+    // --- Free text in descriptions must not change which recording we think it is ---
+
+    private val blindingLights = Track("sp4", "Blinding Lights", "The Weeknd", emptyList(), 200_000)
+    private fun official(description: String) = YouTubeCandidate(
+        "official", "The Weeknd - Blinding Lights (Official Audio)", "The Weeknd", description, 200_000,
+    )
+
+    @Test fun descriptionFreeTextDoesNotAffectOfficialAudio() {
+        val plain = scorer.score(blindingLights, official("")).score
+        for (text in listOf("Cover art by John Doe", "See The Weeknd live on tour", "Slowed + reverb version out now")) {
+            val s = scorer.score(blindingLights, official(text))
+            assertTrue(text, !s.rejected)
+            assertEquals(plain, s.score)
+        }
+    }
+
+    @Test fun originalMentioningRemixIsNotTrustedAsTheRemix() {
+        val mentions = topicOriginal.copy(description = "Provided to YouTube by Republic Records\n\nIn Your Eyes · The Weeknd\n\nAfter Hours\n\n℗ 2020\n\nAlso hear the remix with Doja Cat")
+        assertTrue(scorer.score(inYourEyesRemix, mentions).confidence != Confidence.HIGH)
+    }
+
+    @Test fun languageOnTopicAlbumLineStillCounts() {
+        val jp = Track("sp5", "Blood Sweat & Tears - Japanese Ver.", "BTS", emptyList(), 217_000)
+        val kr = YouTubeCandidate("kr", "Blood Sweat & Tears", "BTS - Topic", "Provided to YouTube by A\n\nBlood Sweat & Tears · BTS\n\nWings\n\n℗ 2016", 217_000)
+        val ja = kr.copy(videoId = "jp", description = "Provided to YouTube by B\n\nBlood Sweat & Tears · BTS\n\nBlood Sweat & Tears (Japanese Ver.)\n\n℗ 2017", durationMs = 218_000)
+        assertEquals("jp", scorer.pickBest(jp, listOf(kr, ja))!!.candidate.videoId)
+    }
+
+    @Test fun reRecordingAndOriginalAreToldApart() {
+        val original = YouTubeCandidate("orig", "Love Story", "Taylor Swift - Topic", "Provided to YouTube by A", 235_600)
+        val rerecorded = YouTubeCandidate("tv", "Love Story (Taylor’s Version)", "Taylor Swift - Topic", "Provided to YouTube by B", 236_200)
+        val both = listOf(original, rerecorded)
+        val tv = Track("sp6", "Love Story (Taylor's Version)", "Taylor Swift", emptyList(), 235_800)
+        assertEquals("tv", scorer.pickBest(tv, both)!!.candidate.videoId)
+        assertEquals("orig", scorer.pickBest(tv.copy(title = "Love Story", durationMs = 236_100), both)!!.candidate.videoId)
+        assertEquals("Taylor Swift love story taylor's version", QueryBuilder().build(tv).first())
+    }
+
     @Test fun nothingAcceptableReturnsNull() {
         assertNull(scorer.pickBest(inYourEyesRemix, listOf(musicVideo, spedUp)))
     }

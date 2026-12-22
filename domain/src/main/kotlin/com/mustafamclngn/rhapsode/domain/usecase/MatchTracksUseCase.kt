@@ -18,31 +18,37 @@ import javax.inject.Inject
  * Emits (spotifyTrackId, status) updates as each track is resolved.
  * Cache first, then YouTube with bounded parallelism. Once quota runs out,
  * every remaining track is marked QuotaExhausted instead of failing.
+ *
+ * With forceRefresh, every track is searched again and its saved match replaced. If quota
+ * runs out part-way, tracks not reached yet keep the match they already had.
  */
 class MatchTracksUseCase @Inject constructor(
     private val matcher: TrackMatcher,
     private val cache: MatchCache,
 ) {
-    operator fun invoke(tracks: List<Track>, parallelism: Int = 3): Flow<Pair<String, MatchStatus>> = channelFlow {
+    operator fun invoke(tracks: List<Track>, parallelism: Int = 3, forceRefresh: Boolean = false): Flow<Pair<String, MatchStatus>> = channelFlow {
         val gate = Semaphore(parallelism)
         val quotaGone = AtomicBoolean(false)
 
         for (track in tracks) {
             launch {
                 gate.withPermit {
-                    cache.get(track)?.let {
-                        send(track.spotifyId to MatchStatus.Matched(it, fromCache = true)); return@withPermit
-                    }
-                    if (quotaGone.get()) { send(track.spotifyId to MatchStatus.QuotaExhausted); return@withPermit }
+                    val saved = cache.get(track)?.let { MatchStatus.Matched(it, fromCache = true) }
+                    if (saved != null && !forceRefresh) { send(track.spotifyId to saved); return@withPermit }
+                    if (quotaGone.get()) { send(track.spotifyId to (saved ?: MatchStatus.QuotaExhausted)); return@withPermit }
 
                     send(track.spotifyId to MatchStatus.Searching)
                     val status = try {
-                        matcher.match(track)
-                            ?.also { cache.put(track, it) }
-                            ?.let { MatchStatus.Matched(it) }
-                            ?: MatchStatus.NotFound
+                        val match = matcher.match(track)
+                        if (forceRefresh) cache.remove(track) // the search worked, so the old match is obsolete
+                        if (match != null) {
+                            cache.put(track, match)
+                            MatchStatus.Matched(match)
+                        } else {
+                            MatchStatus.NotFound
+                        }
                     } catch (e: QuotaExceededException) {
-                        quotaGone.set(true); MatchStatus.QuotaExhausted
+                        quotaGone.set(true); saved ?: MatchStatus.QuotaExhausted
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
