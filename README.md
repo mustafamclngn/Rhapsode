@@ -23,6 +23,7 @@ Built with Kotlin, Jetpack Compose, MVVM + Clean Architecture, Hilt, Retrofit, R
 - **Download state feedback**: per-track circular progress indicator, completed checkmark, and error/retry state.
 - **Confidence chip** (HIGH / MEDIUM / LOW) that also shows where the video comes from: **Topic**, **Official** or **Unverified**. LOW means the match is worth checking yourself.
 - **Local cache** (Room). A song is only searched once, which saves YouTube quota. In login mode, the same recording is also recognised across albums by its ISRC.
+- **Cover art**: shows the playlist's and each song's cover from Spotify. Tap one to open it in Spotify. No login or YouTube quota needed.
 - **Rescan button** to search a playlist again and replace the saved matches.
 - **Quota-aware**. When the daily YouTube quota runs out, the remaining songs are marked instead of failing.
 
@@ -79,6 +80,7 @@ Key files:
 - `domain/.../matching/TitleMatch.kt`: strict title comparison and other-script titles
 - `domain/.../matching/OfficialChannel.kt`: Topic, VEVO and artist channel check
 - `app/.../data/spotify/PublicPlaylistReader.kt`: no-login playlist reader
+- `app/.../data/spotify/CoverArtReader.kt`: cover lookup (Spotify oEmbed)
 - `app/.../data/youtube/YouTubeDataApiSource.kt`: YouTube Data API v3
 - `app/.../data/youtube/AudioDownloader.kt`: on-device `yt-dlp` + `FFmpeg` MP3 extraction, self-update, and `MediaStore` saving
 - `app/.../RhapsodeApp.kt`: startup initialization for `YoutubeDL` and `FFmpeg`

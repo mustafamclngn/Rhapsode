@@ -12,6 +12,7 @@ All notable changes to Rhapsode are listed here, newest first.
 - New extra search for songs filed under a title in another script, such as Korean.
 
 ### App Improvements
+- Playlist and album **covers** from Spotify, in both no-login and login mode. Tap a cover to open it in Spotify.
 - New **Rescan** button (↻) to search a playlist again. Matches made under older rules are searched again automatically.
 - Each match now shows **Topic**, **Official** or **Unverified**.
 
