@@ -2,7 +2,7 @@
 
 All notable changes to Rhapsode are listed here, newest first.
 
-## Unreleased
+## v0.4.0
 
 ### Better Matching
 - Only Topic, VEVO and the artist's own channels count as official. Other uploads are marked **Unverified** and are never better than LOW.
@@ -12,6 +12,7 @@ All notable changes to Rhapsode are listed here, newest first.
 - New extra search for songs filed under a title in another script, such as Korean.
 
 ### App Improvements
+- New **splash screen**: the gold Rhapsode logo on the dark background while the app opens.
 - Playlist and album **covers** from Spotify, in both no-login and login mode. Tap a cover to open it in Spotify.
 - New **Rescan** button (↻) to search a playlist again. Matches made under older rules are searched again automatically.
 - Each match now shows **Topic**, **Official** or **Unverified**.
