@@ -127,6 +127,125 @@ class MatchScorerTest {
         assertEquals("Taylor Swift love story taylor's version", QueryBuilder().build(tv).first())
     }
 
+    // --- Uploads from channels that aren't clearly the artist's ---
+
+    private val boyWithLuv = Track("sp7", "Boy With Luv (feat. Halsey)", "BTS", listOf("Halsey"), 229_000)
+    private val fanUpload = YouTubeCandidate(
+        "fan", "BTS (방탄소년단) - 작은 것들을 위한 시 (Boy With Luv) feat. Halsey (Official Audio)", "Nightly", "", 229_000,
+    )
+
+    @Test fun fanUploadCallingItselfOfficialIsLow() {
+        val s = scorer.score(boyWithLuv, fanUpload)
+        assertEquals(Confidence.LOW, s.confidence)
+        assertTrue("+15 'audio' in title" !in s.reasons)
+    }
+
+    @Test fun fanUploadIsStillOfferedWhenNothingElseExists() {
+        assertEquals("fan", scorer.pickBest(boyWithLuv, listOf(fanUpload))!!.candidate.videoId)
+    }
+
+    @Test fun topicBeatsFanUploadDespiteKoreanTitle() {
+        val topic = YouTubeCandidate("topic", "작은 것들을 위한 시 (Boy With Luv) (feat. Halsey)", "BTS - Topic", "Provided to YouTube by HYBE", 230_000)
+        val best = scorer.pickBest(boyWithLuv, listOf(fanUpload, topic))!!
+        assertEquals("topic", best.candidate.videoId)
+        assertEquals(Confidence.HIGH, best.confidence)
+    }
+
+    @Test fun officialUploadBeatsHigherScoringFanUpload() {
+        // The album bonus and an exact length give the fan upload more points
+        val track = blindingLights.copy(album = "Blinding Lights")
+        val fan = YouTubeCandidate("fan", "Blinding Lights", "The Weeknd Lyrics", "", 200_000)
+        val own = YouTubeCandidate("own", "The Weeknd - Blinding Lights (Audio)", "The Weeknd", "", 212_000)
+        val ownNoAlbum = own.copy(durationMs = 204_000)
+        assertTrue(scorer.score(track, fan).score > scorer.score(track, own).score)
+        assertEquals("own", scorer.pickBest(track, listOf(fan, own))!!.candidate.videoId)
+        assertEquals("own", scorer.pickBest(track, listOf(fan, ownNoAlbum))!!.candidate.videoId)
+    }
+
+    // --- Similar titles that are different songs ---
+
+    private fun topic(title: String, artist: String, ms: Long) =
+        YouTubeCandidate(title, title, "$artist - Topic", "Provided to YouTube by X", ms)
+
+    @Test fun boyInLuvIsNotBoyWithLuv() {
+        val boyInLuv = topic("Boy In Luv", "BTS", 231_000)
+        assertTrue(scorer.score(boyWithLuv, boyInLuv).rejected)
+        assertNull(scorer.pickBest(boyWithLuv, listOf(boyInLuv)))
+        assertEquals("fan", scorer.pickBest(boyWithLuv, listOf(boyInLuv, fanUpload))!!.candidate.videoId)
+    }
+
+    @Test fun topicTitleWithExtraWordsIsAnotherSong() {
+        val love = Track("sp8", "Love", "Taylor Swift", emptyList(), 235_000)
+        val s = scorer.score(love, topic("Love Story", "Taylor Swift", 235_000))
+        assertEquals(Confidence.LOW, s.confidence)
+        assertTrue(s.score < 50)
+    }
+
+    @Test fun sameSongWrittenDifferentlyStillMatches() {
+        for ((spotify, youtube) in listOf(
+            "Here Comes The Sun - Remastered 2009" to "Here Comes The Sun (Remastered 2009)",
+            "Sunflower - Spider-Man: Into the Spider-Verse" to "Sunflower (Spider-Man: Into the Spider-Verse)",
+            "Don’t Stop Me Now" to "Dont Stop Me Now",
+            "Song For You, Pt. 2" to "Song for You, Part 2",
+            "Spring Day" to "봄날 (Spring Day)",
+            "Boy With Luv (feat. Halsey)" to "작은 것들을 위한 시 (Boy With Luv) (feat. Halsey)",
+            "Boy With Luv (feat. Halsey)" to "작은 것들을 위한 시 Boy With Luv feat. Halsey",
+            "(I Can't Get No) Satisfaction" to "(I Can't Get No) Satisfaction",
+            "Rock & Roll" to "Rock and Roll",
+        )) {
+            val s = scorer.score(Track("x", spotify, "Artist", emptyList(), 200_000), topic(youtube, "Artist", 200_000))
+            assertEquals("$spotify / $youtube ${s.reasons}", Confidence.HIGH, s.confidence)
+        }
+    }
+
+    @Test fun japaneseVersionLosesToFanUploadOfTheOriginal() {
+        val japanese = topic("Boy With Luv (Japanese ver.)", "BTS", 229_000)
+        assertEquals(Confidence.LOW, scorer.score(boyWithLuv, japanese).confidence)
+        assertEquals("fan", scorer.pickBest(boyWithLuv, listOf(japanese, fanUpload))!!.candidate.videoId)
+
+        val original = topic("작은 것들을 위한 시 (Boy With Luv) (feat. Halsey)", "BTS", 230_000)
+        val best = scorer.pickBest(boyWithLuv, listOf(japanese, fanUpload, original))!!
+        assertEquals(original.videoId, best.candidate.videoId)
+        assertEquals(Confidence.HIGH, best.confidence)
+    }
+
+    @Test fun wrongVersionsAreNeverTrusted() {
+        for (version in listOf("Live at Wembley", "Acoustic", "Instrumental", "Remix", "English Version")) {
+            val s = scorer.score(blindingLights, topic("Blinding Lights ($version)", "The Weeknd", 200_000))
+            assertEquals(version, Confidence.LOW, s.confidence)
+        }
+    }
+
+    @Test fun plainFanUploadBeatsFanEdits() {
+        // All the same length as the song, so only the titles tell them apart
+        val edits = listOf(
+            "BTS 「Boy With Luv (feat. Halsey)」 Acapella", "BTS - Boy With Luv (feat. Halsey) Instrumental",
+            "BTS - Boy With Luv feat. Halsey (Piano Version)", "BTS Boy With Luv feat Halsey bass boosted",
+            "BTS - Boy With Luv feat. Halsey Dance Practice", "BTS - Boy With Luv (feat. Halsey) but it's empty arena",
+        ).map { YouTubeCandidate(it, it, "twtan_", "", 229_000) }
+        val nightly = fanUpload.copy(durationMs = 231_000) // slightly further off than the edits
+        for (edit in edits)
+            assertEquals(edit.title, "fan", scorer.pickBest(boyWithLuv, listOf(edit, nightly))!!.candidate.videoId)
+        assertEquals("fan", scorer.pickBest(boyWithLuv, edits + nightly)!!.candidate.videoId)
+    }
+
+    @Test fun ordinaryTitlesHaveNoUnexpectedWords() {
+        val expected = listOf("The Weeknd", "Doja Cat", "In Your Eyes (Remix)")
+        for (title in listOf("The Weeknd - In Your Eyes (Remix) ft. Doja Cat (Official Audio)", "TheWeeknd & DojaCat - In Your Eyes Remix [HD] 2020"))
+            assertEquals(title, emptyList<String>(), TitleMatch.unexpectedWords(title, expected))
+    }
+
+    @Test fun officialChannelNames() {
+        fun ok(channel: String, vararg artists: String) = OfficialChannel.isOfficial(channel, artists.toList())
+        for ((ch, artist) in listOf(
+            "The Weeknd" to "The Weeknd", "TheWeekndVEVO" to "The Weeknd", "BTS - Topic" to "BTS",
+            "Ben&Ben Official" to "Ben&Ben", "Coldplay Official Channel" to "Coldplay", "BTS (방탄소년단)" to "BTS",
+            "Official HIGE DANdism" to "Official HIGE DANdism", "Roxy Music" to "Roxy Music",
+        )) assertTrue(ch, ok(ch, artist))
+        for ((ch, artist) in listOf("Nightly" to "BTS", "BTS Lyrics" to "BTS", "Taylor Swift Fans" to "Taylor Swift", "7clouds" to "The Weeknd", "Official" to "BTS"))
+            assertTrue(ch, !ok(ch, artist))
+    }
+
     @Test fun nothingAcceptableReturnsNull() {
         assertNull(scorer.pickBest(inYourEyesRemix, listOf(musicVideo, spedUp)))
     }
