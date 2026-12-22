@@ -2,6 +2,26 @@
 
 All notable changes to Rhapsode are listed here, newest first.
 
+## Unreleased
+
+### Better Matching
+- Only Topic, VEVO and the artist's own channels count as official. Other uploads are marked **Unverified** and are never better than LOW.
+- Titles are compared more strictly, so "Boy In Luv" is no longer picked for "Boy With Luv".
+- The right version now comes first. Japanese, live and acapella versions, "(Taylor's Version)" re-recordings and fan edits no longer beat the original.
+- Each search checks 50 results, at no extra quota cost.
+- New extra search for songs filed under a title in another script, such as Korean.
+
+### App Improvements
+- New **Rescan** button (↻) to search a playlist again. Matches made under older rules are searched again automatically.
+- Each match now shows **Topic**, **Official** or **Unverified**.
+
+### Fixes
+- Fixed a crash when a playlist contains the same song twice.
+- Status bar icons are now readable on the dark theme.
+- The YouTube API key no longer appears in debug logs.
+
+---
+
 ## v0.3.0
 
 ### New Look: Dark "Listening Room" Theme
