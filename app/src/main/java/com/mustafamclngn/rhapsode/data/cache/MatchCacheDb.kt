@@ -68,7 +68,7 @@ class RoomMatchCache @Inject constructor(private val dao: MatchDao) : MatchCache
     override suspend fun remove(track: Track) = dao.delete(track.spotifyId, track.isrc)
 
     override suspend fun put(track: Track, match: AudioMatch) {
-        if (match.confidence == Confidence.LOW) return // don't freeze doubtful matches
+        // LOW matches are saved too, or they'd cost searches on every scan. Rescan replaces them.
         dao.upsert(
             MatchEntity(
                 spotifyTrackId = track.spotifyId,

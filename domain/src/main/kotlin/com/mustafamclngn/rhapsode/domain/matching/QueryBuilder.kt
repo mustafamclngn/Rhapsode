@@ -9,7 +9,7 @@ import com.mustafamclngn.rhapsode.domain.model.Track
  *
  * Example: "In Your Eyes (Remix) (feat. Doja Cat)" by The Weeknd, Doja Cat
  *   1. The Weeknd In Your Eyes Remix Doja Cat
- *   2. The Weeknd In Your Eyes Remix official audio
+ *   2. The Weeknd In Your Eyes Remix topic   (nudges YouTube towards "Artist - Topic" uploads)
  */
 class QueryBuilder {
 
@@ -27,10 +27,18 @@ class QueryBuilder {
             .filter { it.isNotBlank() }
             .joinToString(" ")
 
-        val fallback = listOf(track.primaryArtist, core, versionWords, "official audio")
+        val fallback = listOf(track.primaryArtist, core, versionWords, "topic")
             .filter { it.isNotBlank() }
             .joinToString(" ")
 
         return listOf(primary, fallback).distinct()
+    }
+
+    /** For songs filed under another script: "BTS 작은 것들을 위한 시 (boy with luv) topic" */
+    fun buildOtherScript(track: Track, otherTitle: String): String {
+        val versionWords = TitleNormalizer.versionTags(track.title).joinToString(" ") { it.name.lowercase().replace('_', ' ') }
+        return listOf(track.primaryArtist, "$otherTitle (${TitleNormalizer.coreTitle(track.title)})", versionWords, "topic")
+            .filter { it.isNotBlank() }
+            .joinToString(" ")
     }
 }

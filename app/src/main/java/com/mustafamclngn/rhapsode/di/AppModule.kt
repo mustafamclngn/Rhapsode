@@ -35,7 +35,12 @@ object NetworkModule {
 
     private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
 
-    private fun logging() = HttpLoggingInterceptor().apply {
+    private val apiKeyInUrl = Regex("([?&]key=)[^&\\s]+")
+
+    // Hides the API key, so logs can be shared safely
+    private fun logging() = HttpLoggingInterceptor { message ->
+        HttpLoggingInterceptor.Logger.DEFAULT.log(apiKeyInUrl.replace(message, "$1***"))
+    }.apply {
         level = if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BASIC else HttpLoggingInterceptor.Level.NONE
     }
 

@@ -3,6 +3,7 @@ package com.mustafamclngn.rhapsode.data.youtube
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.util.Log
 import com.mustafamclngn.rhapsode.BuildConfig
 import com.mustafamclngn.rhapsode.domain.model.QuotaExceededException
 import com.mustafamclngn.rhapsode.domain.model.YouTubeCandidate
@@ -34,12 +35,21 @@ class YouTubeDataApiSource @Inject constructor(
                 description = v.snippet.description,
                 durationMs = parseIsoDuration(v.contentDetails.duration),
             )
-        }
+        }.also { logResults(query, it) }
     } catch (e: HttpException) {
         val body = e.response()?.errorBody()?.string().orEmpty()
         if (e.code() == 403 && ("quotaExceeded" in body || "rateLimitExceeded" in body)) throw QuotaExceededException()
         throw e
     }
+
+    /** Debug builds only: shows what YouTube returned. In Logcat, filter by tag:RhapsodeSearch */
+    private fun logResults(query: String, results: List<YouTubeCandidate>) {
+        if (!BuildConfig.DEBUG) return
+        Log.d(LOG_TAG, "\"$query\" -> ${results.size} results")
+        results.forEach { Log.d(LOG_TAG, "${it.videoId} | ${it.durationMs / 1000}s | ${it.channelTitle} | ${it.title}") }
+    }
+
+    private companion object { const val LOG_TAG = "RhapsodeSearch" }
 
     private fun parseIsoDuration(iso: String): Long =
         runCatching { Duration.parse(iso).toMillis() }.getOrDefault(0L) // "PT3M58S" -> 238000
