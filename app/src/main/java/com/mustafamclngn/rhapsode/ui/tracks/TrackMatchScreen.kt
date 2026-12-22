@@ -62,6 +62,7 @@ import androidx.lifecycle.viewModelScope
 import com.mustafamclngn.rhapsode.data.spotify.PublicPlaylistReader
 import com.mustafamclngn.rhapsode.data.youtube.AudioDownloader
 import com.mustafamclngn.rhapsode.data.youtube.DownloadState
+import com.mustafamclngn.rhapsode.domain.matching.OfficialChannel
 import com.mustafamclngn.rhapsode.domain.model.Confidence
 import com.mustafamclngn.rhapsode.domain.model.MatchStatus
 import com.mustafamclngn.rhapsode.domain.model.Track
@@ -175,7 +176,7 @@ fun TrackMatchScreen(onBack: () -> Unit, vm: TrackMatchViewModel = hiltViewModel
         AlertDialog(
             onDismissRequest = { confirmRescan = false },
             title = { Text("Rescan playlist?") },
-            text = { Text("This searches YouTube again for every song and replaces the saved matches. It uses 1–2 of your ~100 daily searches per song.") },
+            text = { Text("This searches YouTube again for every song and replaces the saved matches. It uses 1–3 of your ~100 daily searches per song.") },
             confirmButton = {
                 TextButton(onClick = { confirmRescan = false; vm.scan(forceRefresh = true) }) { Text("Rescan") }
             },
@@ -338,7 +339,7 @@ private fun TrackRowItem(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                StatusLine(status)
+                StatusLine(status, t)
             }
 
             if (status is MatchStatus.Matched) {
@@ -399,7 +400,7 @@ private fun TrackRowItem(
 }
 
 @Composable
-private fun StatusLine(status: MatchStatus) {
+private fun StatusLine(status: MatchStatus, track: Track) {
     when (status) {
         MatchStatus.Pending -> Text("Queued", color = RhapsodeColors.TextFaint, fontSize = 11.sp)
         MatchStatus.Searching -> Text("Searching YouTube…", color = RhapsodeColors.Gold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
@@ -409,9 +410,9 @@ private fun StatusLine(status: MatchStatus) {
         is MatchStatus.Matched -> {
             val match = status.match
             val source = when {
-                status.fromCache -> "cached"
-                match.candidate.channelTitle.trim().endsWith("- Topic", ignoreCase = true) -> "Topic"
-                else -> "Audio"
+                OfficialChannel.isTopic(match.candidate.channelTitle) -> "Topic"
+                OfficialChannel.isOfficial(match.candidate.channelTitle, track.allArtists) -> "Official"
+                else -> "Unverified"
             }
             val (bg, fg) = when (match.confidence) {
                 Confidence.HIGH -> RhapsodeColors.HighBg to RhapsodeColors.HighFg
@@ -419,7 +420,7 @@ private fun StatusLine(status: MatchStatus) {
                 Confidence.LOW -> RhapsodeColors.LowBg to RhapsodeColors.LowFg
             }
             Text(
-                "${match.confidence} · $source",
+                "${match.confidence} · $source${if (status.fromCache) " · cached" else ""}",
                 color = fg,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
