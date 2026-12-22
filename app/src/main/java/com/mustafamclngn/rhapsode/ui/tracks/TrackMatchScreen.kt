@@ -28,15 +28,20 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,6 +70,8 @@ import com.mustafamclngn.rhapsode.domain.usecase.MatchTracksUseCase
 import com.mustafamclngn.rhapsode.ui.theme.RhapsodeColors
 import com.mustafamclngn.rhapsode.ui.theme.RhapsodeLogo
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -97,9 +104,18 @@ class TrackMatchViewModel @Inject constructor(
     private val _state = MutableStateFlow(TrackMatchUiState(title = savedState["name"] ?: ""))
     val state = _state.asStateFlow()
 
+    private var scanJob: Job? = null
+
     init { scan() }
 
-    fun scan() = viewModelScope.launch {
+    /** forceRefresh ignores saved matches and searches YouTube again (uses quota). */
+    fun scan(forceRefresh: Boolean = false) {
+        scanJob?.cancel()
+        scanJob = viewModelScope.launch { runScan(forceRefresh) }
+    }
+
+    private suspend fun runScan(forceRefresh: Boolean) {
+        _state.update { it.copy(loading = true, error = null) }
         val tracks = runCatching {
             if (publicLink != null) {
                 publicReader.read(publicLink).also { r -> _state.update { it.copy(title = r.playlist.name) } }.tracks
@@ -107,10 +123,12 @@ class TrackMatchViewModel @Inject constructor(
                 spotify.getPlaylistTracks(checkNotNull(playlistId))
             }
         }.getOrElse {
-            _state.update { s -> s.copy(loading = false, error = it.message) }; return@launch
+            if (it is CancellationException) throw it
+            _state.update { s -> s.copy(loading = false, error = it.message ?: "Couldn't load the playlist") }; return
         }
         _state.update { it.copy(loading = false, rows = tracks.map { t -> TrackRow(t) }) }
-        matchTracks(tracks).collect { (id, status) ->
+        // A song can be in a playlist twice: show both rows, but search for it only once
+        matchTracks(tracks.distinctBy { it.spotifyId }, forceRefresh = forceRefresh).collect { (id, status) ->
             _state.update { s -> s.copy(rows = s.rows.map { if (it.track.spotifyId == id) it.copy(status = status) else it }) }
         }
     }
@@ -151,6 +169,19 @@ private val TileColors = listOf(RhapsodeColors.Gold, RhapsodeColors.Coral, Rhaps
 fun TrackMatchScreen(onBack: () -> Unit, vm: TrackMatchViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val matched = state.rows.count { it.status is MatchStatus.Matched }
+    var confirmRescan by remember { mutableStateOf(false) }
+
+    if (confirmRescan) {
+        AlertDialog(
+            onDismissRequest = { confirmRescan = false },
+            title = { Text("Rescan playlist?") },
+            text = { Text("This searches YouTube again for every song and replaces the saved matches. It uses 1–2 of your ~100 daily searches per song.") },
+            confirmButton = {
+                TextButton(onClick = { confirmRescan = false; vm.scan(forceRefresh = true) }) { Text("Rescan") }
+            },
+            dismissButton = { TextButton(onClick = { confirmRescan = false }) { Text("Cancel") } },
+        )
+    }
 
     Column(
         Modifier
@@ -163,7 +194,17 @@ fun TrackMatchScreen(onBack: () -> Unit, vm: TrackMatchViewModel = hiltViewModel
             IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = RhapsodeColors.Text)
             }
-            Text("Playlist", color = RhapsodeColors.TextDim, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                "Playlist",
+                color = RhapsodeColors.TextDim,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f),
+            )
+            if (!state.loading && state.done == state.rows.size) {
+                IconButton(onClick = { confirmRescan = true }) {
+                    Icon(Icons.Filled.Refresh, contentDescription = "Rescan playlist", tint = RhapsodeColors.TextDim)
+                }
+            }
         }
 
         Box(Modifier.fillMaxSize()) {
@@ -196,7 +237,7 @@ fun TrackMatchScreen(onBack: () -> Unit, vm: TrackMatchViewModel = hiltViewModel
                             modifier = Modifier.padding(start = 8.dp, top = 12.dp, bottom = 0.dp),
                         )
                     }
-                    itemsIndexed(state.rows, key = { _, row -> row.track.spotifyId }) { index, row ->
+                    itemsIndexed(state.rows, key = { index, row -> "$index-${row.track.spotifyId}" }) { index, row ->
                         val dlState = state.downloadStates[row.track.spotifyId] ?: DownloadState.Idle
                         TrackRowItem(
                             row = row,
