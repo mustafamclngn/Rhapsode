@@ -28,7 +28,7 @@ Built with Kotlin, Jetpack Compose, MVVM + Clean Architecture, Hilt, Retrofit, R
 - **Quota-aware**. When the daily YouTube quota runs out, the remaining songs are marked instead of failing.
 
 ## Download / Install
-Grab the latest APK from the **[Releases](../../releases)** page (`v0.3.1`).
+Grab the latest APK from the **[Releases](../../releases)** page (`v0.4.0`).
 
 > **First-download note:** On your very first MP3 download, `yt-dlp` automatically updates itself (`UpdateChannel.NIGHTLY`) in the background to avoid YouTube `403 Forbidden` errors. This takes a few extra seconds once, after which subsequent downloads start immediately.
 
