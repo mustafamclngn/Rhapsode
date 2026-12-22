@@ -7,7 +7,8 @@ enum class VersionTag(val regex: Regex, val hardReject: Boolean, val isLanguage:
     REMIX(Regex("""\b(remix|rmx)\b"""), hardReject = false),
     LIVE(Regex("""([(\[\-|]\s*live\b|\blive (at|from|in|on|session|performance|version)\b)"""), hardReject = false),
     ACOUSTIC(Regex("""\b(acoustic|unplugged)\b"""), hardReject = false),
-    INSTRUMENTAL(Regex("""\binstrumental\b"""), hardReject = false),
+    INSTRUMENTAL(Regex("""(\binstrumental\b|[(\[]inst\b)"""), hardReject = false),
+    ACAPELLA(Regex("""\b(a ?capp?ella|vocals only)\b"""), hardReject = false),
     EXTENDED(Regex("""\bextended\b"""), hardReject = false),
     /** "(Taylor's Version)" and other re-recordings: same song and length, different recording. */
     RERECORDED(Regex("""(\p{L}+['’]s version\b|\bre-?recorded\b)"""), hardReject = false),
