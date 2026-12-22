@@ -59,6 +59,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.mustafamclngn.rhapsode.data.spotify.CoverArtReader
 import com.mustafamclngn.rhapsode.data.spotify.PublicPlaylistReader
 import com.mustafamclngn.rhapsode.data.youtube.AudioDownloader
 import com.mustafamclngn.rhapsode.data.youtube.DownloadState
@@ -83,6 +84,7 @@ data class TrackRow(val track: Track, val status: MatchStatus = MatchStatus.Pend
 
 data class TrackMatchUiState(
     val title: String = "",
+    val playlistId: String? = null,
     val loading: Boolean = true,
     val rows: List<TrackRow> = emptyList(),
     val downloadStates: Map<String, DownloadState> = emptyMap(),
@@ -98,11 +100,12 @@ class TrackMatchViewModel @Inject constructor(
     private val publicReader: PublicPlaylistReader,
     private val matchTracks: MatchTracksUseCase,
     private val audioDownloader: AudioDownloader,
+    val covers: CoverArtReader,
 ) : ViewModel() {
     /** Either "id" (logged-in API route) or "link" (public, no-login route) is set. */
     private val playlistId: String? = savedState["id"]
     private val publicLink: String? = savedState.get<String>("link")?.let { Uri.decode(it) }
-    private val _state = MutableStateFlow(TrackMatchUiState(title = savedState["name"] ?: ""))
+    private val _state = MutableStateFlow(TrackMatchUiState(title = savedState["name"] ?: "", playlistId = playlistId))
     val state = _state.asStateFlow()
 
     private var scanJob: Job? = null
@@ -119,7 +122,7 @@ class TrackMatchViewModel @Inject constructor(
         _state.update { it.copy(loading = true, error = null) }
         val tracks = runCatching {
             if (publicLink != null) {
-                publicReader.read(publicLink).also { r -> _state.update { it.copy(title = r.playlist.name) } }.tracks
+                publicReader.read(publicLink).also { r -> _state.update { it.copy(title = r.playlist.name, playlistId = r.playlist.id) } }.tracks
             } else {
                 spotify.getPlaylistTracks(checkNotNull(playlistId))
             }
@@ -222,6 +225,8 @@ fun TrackMatchScreen(onBack: () -> Unit, vm: TrackMatchViewModel = hiltViewModel
                 ) {
                     item(key = "header") {
                         PlaylistHeader(
+                            covers = vm.covers,
+                            playlistId = state.playlistId,
                             title = state.title,
                             total = state.rows.size,
                             matched = matched,
@@ -229,18 +234,25 @@ fun TrackMatchScreen(onBack: () -> Unit, vm: TrackMatchViewModel = hiltViewModel
                         )
                     }
                     item(key = "label") {
-                        Text(
-                            "TRACKS",
-                            color = RhapsodeColors.TextDim,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 0.8.sp,
-                            modifier = Modifier.padding(start = 8.dp, top = 12.dp, bottom = 0.dp),
-                        )
+                        Row(
+                            Modifier.fillMaxWidth().padding(start = 8.dp, top = 12.dp, end = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "TRACKS",
+                                color = RhapsodeColors.TextDim,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 0.8.sp,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text("Covers from Spotify", color = RhapsodeColors.TextFaint, fontSize = 11.sp)
+                        }
                     }
                     itemsIndexed(state.rows, key = { index, row -> "$index-${row.track.spotifyId}" }) { index, row ->
                         val dlState = state.downloadStates[row.track.spotifyId] ?: DownloadState.Idle
                         TrackRowItem(
+                            covers = vm.covers,
                             row = row,
                             tileColor = TileColors[index % TileColors.size],
                             downloadState = dlState,
@@ -254,7 +266,14 @@ fun TrackMatchScreen(onBack: () -> Unit, vm: TrackMatchViewModel = hiltViewModel
 }
 
 @Composable
-private fun PlaylistHeader(title: String, total: Int, matched: Int, progress: Float) {
+private fun PlaylistHeader(
+    covers: CoverArtReader,
+    playlistId: String?,
+    title: String,
+    total: Int,
+    matched: Int,
+    progress: Float,
+) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -265,11 +284,19 @@ private fun PlaylistHeader(title: String, total: Int, matched: Int, progress: Fl
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Box(
-            Modifier.size(88.dp).background(RhapsodeColors.GoldSoft, RoundedCornerShape(14.dp)),
-            contentAlignment = Alignment.Center,
+        CoverArt(
+            covers = covers,
+            spotifyUrl = CoverArtReader.playlistUrl(playlistId.orEmpty()),
+            name = title,
+            size = 88.dp,
+            corner = 8.dp,
         ) {
-            RhapsodeLogo(size = 44.dp)
+            Box(
+                Modifier.size(88.dp).background(RhapsodeColors.GoldSoft, RoundedCornerShape(14.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                RhapsodeLogo(size = 44.dp)
+            }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
@@ -296,6 +323,7 @@ private fun PlaylistHeader(title: String, total: Int, matched: Int, progress: Fl
 
 @Composable
 private fun TrackRowItem(
+    covers: CoverArtReader,
     row: TrackRow,
     tileColor: Color,
     downloadState: DownloadState,
@@ -315,12 +343,20 @@ private fun TrackRowItem(
             .padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            // Tile: coloured once matched, muted while waiting
-            Box(
-                Modifier.size(48.dp).background(if (isMatched) tileColor else RhapsodeColors.Muted, RoundedCornerShape(10.dp)),
-                contentAlignment = Alignment.Center,
+            CoverArt(
+                covers = covers,
+                spotifyUrl = CoverArtReader.songUrl(t.spotifyId),
+                name = t.title,
+                size = 48.dp,
+                corner = 4.dp,
             ) {
-                Icon(Icons.Filled.MusicNote, contentDescription = null, tint = RhapsodeColors.Background, modifier = Modifier.size(22.dp))
+                // No cover: a tile that is coloured once matched, muted while waiting
+                Box(
+                    Modifier.size(48.dp).background(if (isMatched) tileColor else RhapsodeColors.Muted, RoundedCornerShape(10.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Filled.MusicNote, contentDescription = null, tint = RhapsodeColors.Background, modifier = Modifier.size(22.dp))
+                }
             }
 
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
