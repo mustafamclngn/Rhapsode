@@ -24,6 +24,15 @@ All notable changes to Rhapsode are listed here, newest first.
 
 ---
 
+## v0.3.1
+
+### Fixes & Improvements
+- **Matching accuracy** (`TitleNormalizer.kt`): language tags (Japanese, Korean, Chinese, English, Spanish) now need an explicit `ver`, `ver.` or `version`, so titles with words like `Eng/Rom/Han` or `KBS` are no longer penalised by mistake.
+- **Scorer cleanup** (`MatchScorer.kt`): removed debug `println` logs and simplified how the best result is picked.
+- README updated to match the scoring rules.
+
+---
+
 ## v0.3.0
 
 ### New Look: Dark "Listening Room" Theme
